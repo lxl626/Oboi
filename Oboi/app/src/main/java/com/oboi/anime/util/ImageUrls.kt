@@ -20,9 +20,12 @@ object ImageUrls {
 
     private val proxiedHosts = setOf("lain.bgm.tv", "api.bgm.tv")
 
+    /** Bangumi 图床自带缩略图服务，网格卡片 400px 足够，原图仅作兜底 */
+    private const val THUMB_PREFIX = "/r/400"
+
     fun candidates(url: String): List<String> = candidatesWithKind(url).map { it.url }
 
-    /** 自定义代理 → 已学习到的线路 → 探测排序线路 → 兜底顺序 */
+    /** 自定义代理 → 已学习到的线路 → 探测排序线路（近期失败降权）→ 缩略图优先、原图兜底 */
     fun candidatesWithKind(originalUrl: String): List<Candidate> {
         val url = originalUrl.trim()
         if (url.isEmpty()) return emptyList()
@@ -48,38 +51,59 @@ object ImageUrls {
         }
 
         val pathQuery = (uri.rawPath ?: "/") + (uri.rawQuery?.let { "?$it" } ?: "")
-        val encoded = TextCodec.encodeComponent(host + pathQuery)
-        val map = LinkedHashMap<Kind, String>()
-        map[Kind.PROXY] = if (host == "lain.bgm.tv") {
-            "https://bgmimg.anibt.net$pathQuery"
-        } else {
-            "https://bgmapi.anibt.net$pathQuery"
-        }
-        map[Kind.DIRECT] = url
-        map[Kind.WSRV] = "https://wsrv.nl/?url=$encoded"
-        map[Kind.WESERV] = "https://images.weserv.nl/?url=$encoded"
 
         val order = NetworkOptimizer.imageRouteOrder().toMutableList()
         AppStore.imageRouteFor(host)?.let { learned ->
-            Kind.entries.firstOrNull { it.id == learned }?.let { kind ->
-                order.remove(kind.id)
-                order.add(0, kind.id)
-            }
+            if (order.remove(learned)) order.add(0, learned)
         }
-        val seen = result.map { it.kind }.toMutableSet()
-        for (kindId in order) {
-            val kind = Kind.entries.firstOrNull { it.id == kindId } ?: continue
-            if (kind in seen) continue
-            val candidateUrl = map[kind] ?: continue
-            result.add(Candidate(kind, candidateUrl))
-            seen.add(kind)
+        val recentFail = order.filter { AppStore.imageRouteRecentFail(host, it) }
+        if (recentFail.isNotEmpty()) {
+            order.removeAll(recentFail.toSet())
+            order.addAll(recentFail)
         }
-        for ((kind, candidateUrl) in map) {
-            if (kind !in seen) {
-                result.add(Candidate(kind, candidateUrl))
-                seen.add(kind)
+
+        fun buildSet(pq: String): List<Candidate> {
+            val list = mutableListOf<Candidate>()
+            val seenUrls = result.mapTo(HashSet()) { it.url }
+            for (kindId in order) {
+                val kind = Kind.entries.firstOrNull { it.id == kindId } ?: continue
+                val candidate = Candidate(kind, routeUrl(kind, host, pq, url, pathQuery))
+                if (seenUrls.add(candidate.url)) list.add(candidate)
             }
+            return list
+        }
+
+        val thumbPath = if (pathQuery.startsWith("/pic/")) THUMB_PREFIX + pathQuery else pathQuery
+
+        // 缩略图一套线路先行，原图一套兜底
+        result.addAll(buildSet(thumbPath))
+        if (thumbPath != pathQuery) {
+            result.addAll(buildSet(pathQuery))
         }
         return result
+    }
+
+    private fun routeUrl(
+        kind: Kind,
+        host: String,
+        pathQuery: String,
+        originalUrl: String,
+        originalPathQuery: String,
+    ): String {
+        return when (kind) {
+            Kind.PROXY -> if (host == "lain.bgm.tv") {
+                "https://bgmimg.anibt.net$pathQuery"
+            } else {
+                "https://bgmapi.anibt.net$pathQuery"
+            }
+            Kind.DIRECT -> if (pathQuery == originalPathQuery) {
+                originalUrl
+            } else {
+                "https://$host$pathQuery"
+            }
+            Kind.WSRV -> "https://wsrv.nl/?url=${TextCodec.encodeComponent(host + pathQuery)}"
+            Kind.WESERV -> "https://images.weserv.nl/?url=${TextCodec.encodeComponent(host + pathQuery)}"
+            Kind.CUSTOM -> originalUrl
+        }
     }
 }

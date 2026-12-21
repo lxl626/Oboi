@@ -49,6 +49,9 @@ import com.oboi.anime.ui.components.SectionTitle
 import com.oboi.anime.ui.theme.OboiColors
 import androidx.compose.runtime.collectAsState
 import androidx.compose.ui.platform.LocalContext
+import coil.imageLoader
+import coil.request.ImageRequest
+import com.oboi.anime.util.RemoteImage
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.withContext
@@ -103,6 +106,19 @@ fun HomeScreen(
             error = "加载失败，请检查网络连接"
         }
         loading = false
+        // 预取可见封面，滚动到即可从缓存命中
+        val loader = context.imageLoader
+        (popular.orEmpty().take(12) + season.orEmpty().take(6))
+            .distinctBy { it.id }
+            .forEach { item ->
+                if (item.coverUrl.isNotBlank()) {
+                    loader.enqueue(
+                        ImageRequest.Builder(context)
+                            .data(RemoteImage(item.coverUrl))
+                            .build(),
+                    )
+                }
+            }
     }
 
     LazyColumn(

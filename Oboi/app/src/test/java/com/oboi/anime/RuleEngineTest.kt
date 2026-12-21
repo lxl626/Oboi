@@ -332,6 +332,23 @@ class RuleEngineTest {
     }
 
     @Test
+    fun imageUrlCandidatesPreferThumbVariant() {
+        // 原图路径：缩略图一套线路先行，原图兜底
+        val origin = "https://lain.bgm.tv/pic/cover/l/17/c7/554779_oPitO.jpg"
+        val list = ImageUrls.candidates(origin)
+        assertEquals(8, list.size)
+        assertEquals("https://bgmimg.anibt.net/r/400/pic/cover/l/17/c7/554779_oPitO.jpg", list[0])
+        assertTrue("thumb direct missing", list.contains("https://lain.bgm.tv/r/400/pic/cover/l/17/c7/554779_oPitO.jpg"))
+        assertTrue("origin fallback missing", list.contains(origin))
+        // 已是缩略图的路径不重复加变体
+        val thumb = "https://lain.bgm.tv/r/400/pic/cover/l/17/c7/554779_oPitO.jpg"
+        assertEquals(4, ImageUrls.candidates(thumb).size)
+        // 非 /pic/ 路径不加缩略变体
+        val api = "https://api.bgm.tv/v0/subjects/624923/image?type=large"
+        assertEquals(4, ImageUrls.candidates(api).size)
+    }
+
+    @Test
     fun ruleSearchCacheAvoidsDuplicateRequests() {
         MockWebServer().use { server ->
             server.enqueue(

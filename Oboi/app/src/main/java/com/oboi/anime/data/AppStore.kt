@@ -358,7 +358,7 @@ object AppStore {
     private fun loadRuleStats(prefs: SharedPreferences) {
         val map = HashMap<String, RuleStat>()
         try {
-            val obj = JSONObject(prefs.getString("rule_stats", "{}"))
+            val obj = JSONObject(prefs.getString("rule_stats", "{}") ?: "{}")
             for (key in obj.keys()) {
                 val e = obj.optJSONObject(key) ?: continue
                 map[key] = RuleStat(e.optInt("s", 0), e.optInt("f", 0), e.optLong("t", 0))
@@ -404,6 +404,31 @@ object AppStore {
         } catch (_: Exception) {
         }
     }
+
+    // 图片线路近期失败记录（进程内存，10 分钟过期；加载频繁不走持久化）
+    private val imageRouteFails = HashMap<String, Long>()
+
+    @Synchronized
+    fun markImageRouteFail(host: String, kindId: String) {
+        imageRouteFails["$host|$kindId"] = System.currentTimeMillis()
+    }
+
+    @Synchronized
+    fun clearImageRouteFail(host: String, kindId: String) {
+        imageRouteFails.remove("$host|$kindId")
+    }
+
+    @Synchronized
+    fun imageRouteRecentFail(host: String, kindId: String): Boolean {
+        val at = imageRouteFails["$host|$kindId"] ?: return false
+        if (System.currentTimeMillis() - at > IMAGE_ROUTE_FAIL_TTL_MS) {
+            imageRouteFails.remove("$host|$kindId")
+            return false
+        }
+        return true
+    }
+
+    private const val IMAGE_ROUTE_FAIL_TTL_MS = 10 * 60 * 1000L
 }
 
 object PlayerLaunch {

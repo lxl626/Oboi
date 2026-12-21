@@ -48,7 +48,10 @@ class MultiRouteImageFetcher(
                     }
                     val source = body.source()
                     if (!source.request(64)) throw IOException("图片内容为空")
-                    if (host.isNotEmpty()) AppStore.setImageRoute(host, candidate.kind.id)
+                    if (host.isNotEmpty()) {
+                        AppStore.setImageRoute(host, candidate.kind.id)
+                        AppStore.clearImageRouteFail(host, candidate.kind.id)
+                    }
                     // 成功路径把流所有权交给 Coil，解码完成后由 Coil 关闭 ImageSource；此处关闭会导致 Coil 读到已关闭的流
                     return@withContext SourceResult(
                         source = ImageSource(source, context),
@@ -57,6 +60,7 @@ class MultiRouteImageFetcher(
                     )
                 } catch (e: Exception) {
                     resp?.close()
+                    if (host.isNotEmpty()) AppStore.markImageRouteFail(host, candidate.kind.id)
                     lastError = e
                 }
             }
