@@ -13,6 +13,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
 import okhttp3.Request
+import okhttp3.Response
 import com.oboi.anime.data.AppStore
 import java.io.IOException
 import java.net.URI
@@ -30,6 +31,7 @@ class MultiRouteImageFetcher(
             var lastError: Exception? = null
             val host = runCatching { URI(data.url).host }.getOrNull().orEmpty()
             for (candidate in candidates) {
+                var resp: Response? = null
                 try {
                     val request = Request.Builder()
                         .url(candidate.url)
@@ -37,23 +39,24 @@ class MultiRouteImageFetcher(
                         .header("Referer", "https://bgm.tv/")
                         .header("Accept", "image/avif,image/webp,image/apng,image/*,*/*;q=0.8")
                         .build()
-                    client.newCall(request).execute().use { resp ->
-                        if (!resp.isSuccessful) throw IOException("HTTP ${resp.code}")
-                        val body = resp.body ?: throw IOException("空响应体")
-                        val mime = body.contentType()?.toString()
-                        if (mime != null && !mime.startsWith("image/", ignoreCase = true)) {
-                            throw IOException("非图片响应: $mime")
-                        }
-                        val source = body.source()
-                        if (!source.request(64)) throw IOException("图片内容为空")
-                        if (host.isNotEmpty()) AppStore.setImageRoute(host, candidate.kind.id)
-                        return@withContext SourceResult(
-                            source = ImageSource(source, context),
-                            mimeType = mime,
-                            dataSource = DataSource.NETWORK,
-                        )
+                    resp = client.newCall(request).execute()
+                    if (!resp.isSuccessful) throw IOException("HTTP ${resp.code}")
+                    val body = resp.body ?: throw IOException("空响应体")
+                    val mime = body.contentType()?.toString()
+                    if (mime != null && !mime.startsWith("image/", ignoreCase = true)) {
+                        throw IOException("非图片响应: $mime")
                     }
+                    val source = body.source()
+                    if (!source.request(64)) throw IOException("图片内容为空")
+                    if (host.isNotEmpty()) AppStore.setImageRoute(host, candidate.kind.id)
+                    // 成功路径把流所有权交给 Coil，解码完成后由 Coil 关闭 ImageSource；此处关闭会导致 Coil 读到已关闭的流
+                    return@withContext SourceResult(
+                        source = ImageSource(source, context),
+                        mimeType = mime,
+                        dataSource = DataSource.NETWORK,
+                    )
                 } catch (e: Exception) {
+                    resp?.close()
                     lastError = e
                 }
             }
@@ -72,9 +75,9 @@ class MultiRouteImageFetcher(
 
         private val client: OkHttpClient by lazy {
             OkHttpClient.Builder()
-                .connectTimeout(5, TimeUnit.SECONDS)
-                .readTimeout(10, TimeUnit.SECONDS)
-                .callTimeout(15, TimeUnit.SECONDS)
+                .connectTimeout(4, TimeUnit.SECONDS)
+                .readTimeout(8, TimeUnit.SECONDS)
+                .callTimeout(10, TimeUnit.SECONDS)
                 .followRedirects(true)
                 .retryOnConnectionFailure(true)
                 .build()
