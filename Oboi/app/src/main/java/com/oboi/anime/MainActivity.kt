@@ -12,10 +12,12 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import com.oboi.anime.data.AppStore
+import com.oboi.anime.ui.ChangelogScreen
 import com.oboi.anime.ui.DetailScreen
 import com.oboi.anime.ui.MainScreen
 import com.oboi.anime.ui.RulesScreen
 import com.oboi.anime.ui.SearchScreen
+import com.oboi.anime.ui.SettingsScreen
 import com.oboi.anime.ui.theme.OboiTheme
 
 class MainActivity : ComponentActivity() {
@@ -35,6 +37,8 @@ class MainActivity : ComponentActivity() {
                             onSearch = { navController.navigate("search") },
                             onDetail = { navController.navigate("detail/${it.id}") },
                             onRules = { navController.navigate("rules") },
+                            onSettings = { navController.navigate("settings") },
+                            onChangelog = { navController.navigate("changelog") },
                         )
                     }
                     composable("search") {
@@ -55,6 +59,16 @@ class MainActivity : ComponentActivity() {
                     }
                     composable("rules") {
                         RulesScreen(onBack = { navController.popBackStack() })
+                    }
+                    composable("settings") {
+                        SettingsScreen(
+                            onBack = { navController.popBackStack() },
+                            onChangelog = { navController.navigate("changelog") },
+                            onRules = { navController.navigate("rules") },
+                        )
+                    }
+                    composable("changelog") {
+                        ChangelogScreen(onBack = { navController.popBackStack() })
                     }
                 }
             }

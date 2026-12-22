@@ -20,8 +20,8 @@ object ImageUrls {
 
     private val proxiedHosts = setOf("lain.bgm.tv", "api.bgm.tv")
 
-    /** Bangumi 图床自带缩略图服务，网格卡片 400px 足够，原图仅作兜底 */
-    private const val THUMB_PREFIX = "/r/400"
+    /** Bangumi 图床自带缩略图服务；省流模式用更小的 200px 变体 */
+    private fun thumbPrefix(): String = if (AppStore.dataSaver.value) "/r/200" else "/r/400"
 
     fun candidates(url: String): List<String> = candidatesWithKind(url).map { it.url }
 
@@ -73,7 +73,7 @@ object ImageUrls {
             return list
         }
 
-        val thumbPath = if (pathQuery.startsWith("/pic/")) THUMB_PREFIX + pathQuery else pathQuery
+        val thumbPath = if (pathQuery.startsWith("/pic/")) thumbPrefix() + pathQuery else pathQuery
 
         // 缩略图一套线路先行，原图一套兜底
         result.addAll(buildSet(thumbPath))

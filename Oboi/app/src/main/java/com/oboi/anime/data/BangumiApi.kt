@@ -72,8 +72,15 @@ object BangumiApi {
     suspend fun subjectDetail(id: Int): AnimeItem? = withContext(Dispatchers.IO) {
         val urls = NetworkOptimizer.bangumiV0Bases().map { "$it/v0/subjects/$id" } +
             NetworkOptimizer.p1Bases().map { "$it/p1/subjects/$id" }
-        val body = Http.getFirst(urls, headers())
-        AnimeItem.fromJson(JSONObject(body))
+        try {
+            val body = Http.getFirst(urls, headers())
+            BangumiCache.write("subject_$id", body)
+            AnimeItem.fromJson(JSONObject(body))
+        } catch (e: Exception) {
+            // 离线兜底：网络不可用时返回上次缓存的详情
+            val cached = BangumiCache.read("subject_$id") ?: throw e
+            AnimeItem.fromJson(JSONObject(cached))
+        }
     }
 
     suspend fun episodes(id: Int): List<EpisodeInfo> = withContext(Dispatchers.IO) {
@@ -81,7 +88,13 @@ object BangumiApi {
             .map { "$it/v0/episodes?subject_id=$id&type=0&limit=100&offset=0" } +
             NetworkOptimizer.p1Bases()
                 .map { "$it/p1/episodes?subject_id=$id&type=0&limit=100&offset=0" }
-        val body = Http.getFirst(urls, headers())
+        val body = try {
+            val fetched = Http.getFirst(urls, headers())
+            BangumiCache.write("episodes_$id", fetched)
+            fetched
+        } catch (e: Exception) {
+            BangumiCache.read("episodes_$id") ?: throw e
+        }
         val arr = JSONObject(body).optJSONArray("data") ?: return@withContext emptyList()
         val list = mutableListOf<EpisodeInfo>()
         for (i in 0 until arr.length()) {

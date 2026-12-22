@@ -190,6 +190,7 @@ fun PlayerScreen(
     val exoPlayer = remember {
         ExoPlayer.Builder(context)
             .setTrackSelector(DefaultTrackSelector(context))
+            .setHandleAudioBecomingNoisy(true)
             .build()
     }
 
@@ -1093,6 +1094,9 @@ private fun playResolved(
     }
     val (maxW, maxH) = if (qualityIndex >= 0) {
         3840 to 2160
+    } else if (AppStore.dataSaver.value) {
+        // 省流模式：自动画质限制 720P
+        1280 to 720
     } else {
         MediaUtil.qualityLimit(AppStore.preferredQuality.value)
     }

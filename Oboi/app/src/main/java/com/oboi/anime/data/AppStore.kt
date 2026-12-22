@@ -38,6 +38,8 @@ object AppStore {
     val autoNext = MutableStateFlow(true)
     val imageProxy = MutableStateFlow("")
     val ruleStats = MutableStateFlow<Map<String, RuleStat>>(emptyMap())
+    val onboarded = MutableStateFlow(false)
+    val dataSaver = MutableStateFlow(false)
 
     private val cache = HashMap<Int, AnimeItem>()
 
@@ -58,6 +60,8 @@ object AppStore {
         dandanSecret.value = prefs.getString("dandan_secret", "").orEmpty()
         autoNext.value = prefs.getBoolean("auto_next", true)
         imageProxy.value = prefs.getString("image_proxy", "").orEmpty()
+        onboarded.value = prefs.getBoolean("onboarded", false)
+        dataSaver.value = prefs.getBoolean("data_saver", false)
         loadSearchHistory(prefs)
         loadRuleStats(prefs)
         BangumiCache.init(app)
@@ -351,6 +355,16 @@ object AppStore {
         val trimmed = value.trim()
         imageProxy.value = trimmed
         requirePrefs().edit().putString("image_proxy", trimmed).apply()
+    }
+
+    fun setOnboarded() {
+        onboarded.value = true
+        requirePrefs().edit().putBoolean("onboarded", true).apply()
+    }
+
+    fun setDataSaver(on: Boolean) {
+        dataSaver.value = on
+        requirePrefs().edit().putBoolean("data_saver", on).apply()
     }
 
     // ---------- 规则统计与图片线路学习 ----------

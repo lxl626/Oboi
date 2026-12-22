@@ -25,7 +25,9 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Bookmark
 import androidx.compose.material.icons.outlined.BookmarkBorder
+import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -40,10 +42,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import android.content.Intent
 import com.oboi.anime.data.AnimeItem
 import com.oboi.anime.data.AppStore
 import com.oboi.anime.data.BangumiApi
@@ -114,7 +118,33 @@ fun DetailScreen(
             .fillMaxSize()
             .background(OboiColors.Bg)
     ) {
-        SimpleTopBar(title = "", onBack = onBack)
+        val shareContext = LocalContext.current
+        SimpleTopBar(
+            title = "",
+            onBack = onBack,
+            actions = {
+                IconButton(
+                    onClick = {
+                        val send = Intent(Intent.ACTION_SEND).apply {
+                            type = "text/plain"
+                            putExtra(
+                                Intent.EXTRA_TEXT,
+                                "《${item?.title ?: ""}》 https://bgm.tv/subject/$subjectId — 来自 Oboi",
+                            )
+                        }
+                        shareContext.startActivity(Intent.createChooser(send, "分享番剧"))
+                    },
+                    modifier = Modifier.size(40.dp),
+                ) {
+                    Icon(
+                        imageVector = Icons.Outlined.Share,
+                        contentDescription = "分享",
+                        tint = OboiColors.Text,
+                        modifier = Modifier.size(20.dp),
+                    )
+                }
+            },
+        )
         val anime = item
         when {
             loading -> LoadingBlock("正在加载详情…")
